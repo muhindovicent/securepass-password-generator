@@ -1,0 +1,75 @@
+[project]
+name = "securepass"
+version = "1.0.0"
+description = "SecurePass - Cryptographically secure desktop password generator and security analyzer"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+    { name = "Vincent Muhindovic" },
+]
+license = { text = "MIT" }
+keywords = ["password", "generator", "security", "entropy", "tkinter", "secrets"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Utilities",
+]
+
+[project.scripts]
+securepass = "securepass.main:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "C4"]
+ignore = ["B008", "S101", "S105", "S607"]
+
+[tool.ruff.lint.flake8-bandit]
+hardcoded-tmp-directory = ["/tmp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["-v", "--cov=src/securepass", "--cov-report=term-missing", "--cov-report=html:htmlcov", "--cov-fail-under=80"]
+markers = [
+    "security: marks tests as security-critical",
+    "gui: marks tests as requiring a display",
+    "slow: marks tests as slow running",
+]
+
+[tool.coverage.run]
+source = ["src/securepass"]
+omit = [
+    "src/securepass/ui/*",
+    "src/securepass/main.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["securepass*"]
