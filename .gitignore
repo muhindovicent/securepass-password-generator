@@ -24,6 +24,7 @@ wheels/
 
 # PyInstaller
 *.spec
+!securepass.spec
 *.exe
 
 # Installer logs

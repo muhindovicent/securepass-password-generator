@@ -46,6 +46,7 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = ["-v", "--cov=src/securepass", "--cov-report=term-missing", "--cov-report=html:htmlcov", "--cov-fail-under=80"]
+pythonpath = ["src"]
 markers = [
     "security: marks tests as security-critical",
     "gui: marks tests as requiring a display",

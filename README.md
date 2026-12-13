@@ -21,7 +21,7 @@ with security as the primary requirement.
 - **Custom character exclusions**
 - **Guaranteed category representation** - every selected category appears
 - **Secure shuffling** - no predictable character placement
-- **Passphrase generation** from a local wordlist (~1,500 words)
+- **Passphrase generation** from a local wordlist (2,048 words)
 - **Password strength analysis** with entropy estimates and weakness detection
 - **Password policy configuration** and validation
 - **Clipboard copy** with best-effort clearing
@@ -55,7 +55,7 @@ src/securepass/
 │   └── validators.py    # Input validation
 ├── data/
 │   ├── __init__.py
-│   └── wordlist.txt     # Local passphrase wordlist (~1,500 words)
+│   └── wordlist.txt     # Local passphrase wordlist (2,048 words)
 ├── services/
 │   ├── __init__.py
 │   ├── clipboard.py     # Secure clipboard operations
@@ -159,7 +159,7 @@ and are never written to disk, logs, or network connections.
   of actual guessing resistance
 - Clipboard clearing is best-effort; clipboard managers may retain copies
 - Tkinter GUI requires a display (headless CI runs core tests only)
-- Wordlist is ~1,500 words; larger wordlists provide higher passphrase entropy
+- Wordlist is 2,048 words; larger wordlists provide higher passphrase entropy
 
 ## Future Improvements
 

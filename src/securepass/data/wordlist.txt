@@ -7,7 +7,7 @@
 # concept (https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt),
 # which is released under the MIT License.
 #
-# This local wordlist contains approximately 1,500 common, easily
+# This local wordlist contains 2,048 common, easily
 # distinguishable English words. It is bundled with the application and
 # never downloaded at runtime.
 #

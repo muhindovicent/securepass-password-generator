@@ -20,7 +20,7 @@ of SecurePass.
 
 | Module | Responsibility |
 |--------|---------------|
-| `wordlist.txt` | Local passphrase wordlist (~1,500 English words). Never downloaded at runtime. |
+| `wordlist.txt` | Local passphrase wordlist (2,048 English words). Never downloaded at runtime. |
 
 ### Services Layer (`src/securepass/services/`)
 

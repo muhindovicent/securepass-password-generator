@@ -5,7 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from securepass.ui.theme import COLORS, FONTS
+from securepass.ui.theme import COLORS, FONTS, ThemeManager  # noqa: F401 - re-exported for app.py
 
 
 class PasswordDisplay(ttk.Frame):
