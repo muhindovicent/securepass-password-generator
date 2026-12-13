@@ -27,32 +27,52 @@ This is enforced by code review and linting rules.
 
 ## Entropy Calculations
 
-Entropy values are **theoretical search-space bounds**, not measurements of
-actual guessing resistance.
+Entropy values are **theoretical search-space estimates**, not measurements of
+actual guessing resistance. They do not account for pattern attacks,
+dictionary attacks, credential stuffing, or human password selection behavior.
 
 ### Password Entropy Formula
 
+Two calculations are used:
+
+**1. Theoretical upper bound (unconstrained):**
 ```
 entropy_bits = length * log2(character_pool_size)
 search_space_size = character_pool_size ^ length
 ```
+Assumes uniform random selection from the pool with independent selection at
+each position. This is an upper bound because it does not account for the
+generator's forced character-category inclusion.
 
-Assumptions:
-- Uniform random selection from the character pool
-- Independent selection at each position
-- Does not account for pattern attacks, dictionary attacks, or human selection bias
+**2. Constrained calculation (used for generated passwords):**
+The generator guarantees at least one character from each required category
+before filling remaining positions and shuffling. The exact search space is
+computed via the inclusion-exclusion principle:
+
+```
+count = sum_{S subseteq Categories} (-1)^|S| *
+        (total_pool_size - sum_{c in S} |pool_c|)^length
+entropy_bits = log2(count)
+```
+
+This accounts for forced category inclusion but still assumes uniform random
+selection within the constrained space. The result is labeled as an estimate,
+not a guarantee of actual security.
 
 ### Passphrase Entropy Formula
 
 ```
-entropy_bits = log2(wordlist_size ^ word_count * separator_options *
-                     capitalization_options * number_options)
+entropy_bits = log2(wordlist_size ^ word_count * number_options)
 ```
 
 Assumptions:
 - Each word is independently and uniformly selected from the wordlist
-- Wordlist size is the number of words in `data/wordlist.txt`
-- Multipliers for separators, capitalization, and numbers are independent choices
+- Wordlist size is 2,048 words (see `data/wordlist.txt`)
+- Each word may have an independently selected random digit (10 options per
+  word when enabled)
+- Capitalization is **deterministic** (`.capitalize()`) and does NOT add
+  entropy
+- Separator is user-selected and does NOT add entropy
 
 ### Limitations
 
@@ -65,8 +85,11 @@ Assumptions:
 
 - Passwords are copied to clipboard only on explicit user action (click "Copy")
 - Passwords are never copied automatically
-- Best-effort clearing is attempted but is **not guaranteed** - OS clipboard
-  managers and clipboard history tools may retain copies
+- Delayed clearing is scheduled via Tkinter's event loop (`root.after`) after
+  a user-configurable delay (default 30 seconds)
+- Clearing is **best-effort and not guaranteed**: OS clipboard managers,
+  clipboard history tools, and other applications may retain copied content
+  even after SecurePass clears the clipboard
 - Clipboard contents are never logged
 
 ## Data Handling

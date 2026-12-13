@@ -24,7 +24,7 @@ with security as the primary requirement.
 - **Passphrase generation** from a local wordlist (2,048 words)
 - **Password strength analysis** with entropy estimates and weakness detection
 - **Password policy configuration** and validation
-- **Clipboard copy** with best-effort clearing
+- **Clipboard copy** with delayed best-effort clearing (configurable delay)
 - **No password storage** - no vault, no history, no persistence
 - **Modern dark-themed Tkinter GUI** with sidebar navigation
 - **Local settings persistence** (non-sensitive preferences only)
@@ -145,7 +145,8 @@ python -m pytest tests/test_generator.py
 - Never uses Python's `random` module for security-sensitive operations
 - Local entropy analysis only - no external API calls
 - No password vault or synchronization service
-- Best-effort clipboard clearing after copy
+- Best-effort delayed clipboard clearing after copy (not guaranteed;
+  clipboard managers may retain copies)
 
 ## Privacy Statement
 
@@ -156,10 +157,20 @@ and are never written to disk, logs, or network connections.
 ## Known Limitations
 
 - Entropy estimates are theoretical search-space bounds, not guarantees
-  of actual guessing resistance
-- Clipboard clearing is best-effort; clipboard managers may retain copies
+  of actual guessing resistance. Generated passwords use a constrained
+  calculation (inclusion-exclusion) that accounts for forced
+  character-category inclusion; analyzed passwords use an unconstrained
+  upper-bound calculation.
+- Passphrase capitalization is deterministic (`.capitalize()`) and does
+  NOT add entropy. Only random word selection and optional random digits
+  contribute to passphrase entropy.
+- Clipboard clearing is best-effort; clipboard managers and other
+  applications may retain copied content even after SecurePass clears
+  the clipboard.
 - Tkinter GUI requires a display (headless CI runs core tests only)
 - Wordlist is 2,048 words; larger wordlists provide higher passphrase entropy
+- Character-class analysis cannot establish whether a user-created
+  password was generated randomly
 
 ## Future Improvements
 

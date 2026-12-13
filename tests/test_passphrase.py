@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import tempfile
 from pathlib import Path
 
@@ -106,3 +107,39 @@ class TestGeneratePassphrase:
     def test_wordlist_not_empty(self):
         gen = PassphraseGenerator()
         assert gen.wordlist_size > 100
+
+
+class TestPassphraseEntropy:
+    def test_capitalization_does_not_add_entropy(self):
+        gen = PassphraseGenerator()
+        result_no_cap = gen.generate(word_count=3, capitalize=False)
+        result_with_cap = gen.generate(word_count=3, capitalize=True)
+        # Same word_count and wordlist_size => same base entropy
+        # Capitalization is deterministic, so it must not increase bits.
+        assert result_no_cap.entropy_bits == result_with_cap.entropy_bits
+
+    def test_capitalization_entropy_same_as_disabled(self):
+        gen = PassphraseGenerator()
+        # Directly compare with same settings except capitalize flag
+        r1 = gen.generate(word_count=4, capitalize=False, add_numbers=False)
+        r2 = gen.generate(word_count=4, capitalize=True, add_numbers=False)
+        assert r1.entropy_bits == r2.entropy_bits
+        assert r1.entropy_bits == 4 * math.log2(gen.wordlist_size)
+
+    def test_add_numbers_adds_entropy(self):
+        gen = PassphraseGenerator()
+        r_no_numbers = gen.generate(word_count=3, add_numbers=False)
+        r_with_numbers = gen.generate(word_count=3, add_numbers=True)
+        # Each word gets an independent random digit: multiplier = 10^3
+        expected_no = 3 * math.log2(gen.wordlist_size)
+        expected_with = expected_no + 3 * math.log2(10)
+        assert abs(r_no_numbers.entropy_bits - expected_no) < 1e-10
+        assert abs(r_with_numbers.entropy_bits - expected_with) < 1e-10
+
+    def test_separator_does_not_add_entropy(self):
+        gen = PassphraseGenerator()
+        r_dash = gen.generate(word_count=3, separator="-")
+        r_space = gen.generate(word_count=3, separator=" ")
+        r_none = gen.generate(word_count=3, separator="")
+        # Separator is user-selected, not random: same entropy
+        assert r_dash.entropy_bits == r_space.entropy_bits == r_none.entropy_bits

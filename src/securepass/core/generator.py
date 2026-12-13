@@ -15,6 +15,8 @@ from securepass.core.entropy import (
     LOWERCASE,
     SYMBOLS,
     UPPERCASE,
+    calculate_password_entropy_constrained,
+    category_pool_sizes_for_policy,
     pool_chars_for_policy,
     pool_size_for_policy,
 )
@@ -188,8 +190,18 @@ class PasswordGenerator:
 
         password = "".join(password_chars)
 
-        # Calculate entropy based on effective pool size
+        # Calculate entropy using exact constrained calculation that
+        # accounts for forced character-category inclusion.
         pool_size = pool_size_for_policy(
+            require_uppercase=self._policy.require_uppercase,
+            require_lowercase=self._policy.require_lowercase,
+            require_digits=self._policy.require_digits,
+            require_symbols=self._policy.require_symbols,
+            exclude_ambiguous=self._policy.exclude_ambiguous,
+            excluded_characters=self._policy.excluded_characters,
+        )
+
+        category_sizes = category_pool_sizes_for_policy(
             require_uppercase=self._policy.require_uppercase,
             require_lowercase=self._policy.require_lowercase,
             require_digits=self._policy.require_digits,
@@ -200,7 +212,11 @@ class PasswordGenerator:
 
         from datetime import datetime, timezone
 
-        entropy_result = calculate_entropy_for_pool(length, pool_size)
+        entropy_result = calculate_password_entropy_constrained(
+            length=length,
+            total_pool_size=pool_size,
+            category_pool_sizes=category_sizes,
+        )
         return GeneratedPassword(
             password=password,
             entropy_bits=entropy_result.bits,
@@ -262,13 +278,3 @@ class PasswordGenerator:
                     )
 
         return violations
-
-
-def calculate_entropy_for_pool(length: int, pool_size: int) -> object:
-    """Calculate entropy for a given length and pool size.
-
-    Returns an object with a ``bits`` attribute.
-    """
-    from securepass.core.entropy import calculate_password_entropy
-
-    return calculate_password_entropy(length=length, character_pool_size=pool_size)

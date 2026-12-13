@@ -1,12 +1,14 @@
 """Clipboard service for SecurePass.
 
-Provides copy-to-clipboard functionality with best-effort clearing.
-Never logs clipboard contents. Clearing is best-effort because OS
-clipboard managers may retain copies.
+Provides copy-to-clipboard functionality with real delayed clearing.
+Clearing is scheduled through Tkinter's event loop (``root.after``) on
+the main thread, avoiding cross-thread Tkinter access violations on
+Windows.
 
-Each clipboard operation creates a temporary, hidden Tkinter root to
-avoid persistent window state and thread-safety issues with Tkinter's
-single-threaded apartment model on Windows.
+Clearing is best-effort: OS clipboard managers and other applications
+may retain copied content even after SecurePass clears the clipboard.
+This limitation is documented in the user interface and security docs.
+Never logs clipboard contents.
 """
 
 from __future__ import annotations
@@ -16,25 +18,38 @@ from typing import Optional
 
 
 class ClipboardService:
-    """Service for secure clipboard operations."""
+    """Service for secure clipboard operations with delayed clearing.
+
+    Maintains a single hidden Tkinter root window for the lifetime of
+    the service so that delayed clearing can be scheduled via
+    ``root.after()`` on the main thread's event loop.
+    """
 
     def __init__(self) -> None:
-        """Initialize the clipboard service."""
+        """Initialize the clipboard service.
 
-    def _temp_root(self) -> Optional[tk.Tk]:
-        """Create a temporary hidden Tkinter root for clipboard access.
-
-        Returns None if Tkinter cannot be initialized.
+        Creates a persistent hidden Tkinter root for clipboard access
+        and delayed clearing. If Tkinter cannot be initialized
+        (e.g. headless environments), all clipboard operations return
+        ``False`` gracefully.
         """
+        self._root: Optional[tk.Tk] = None
+        self._pending_after_id: Optional[str] = None
         try:
-            root = tk.Tk()
-            root.withdraw()
-            return root
+            self._root = tk.Tk()
+            self._root.withdraw()
         except (tk.TclError, Exception):
-            return None
+            self._root = None
+
+    def _is_available(self) -> bool:
+        """Return True if a Tkinter root is available for clipboard ops."""
+        return self._root is not None
 
     def copy(self, text: str) -> bool:
         """Copy text to the system clipboard.
+
+        Any previously scheduled delayed clear is cancelled first, so
+        that a newer clipboard value is not accidentally cleared.
 
         Args:
             text: The text to copy.
@@ -42,20 +57,17 @@ class ClipboardService:
         Returns:
             True if successful, False otherwise.
         """
-        root = self._temp_root()
-        if root is None:
+        if not self._is_available():
             return False
+        # Cancel any previously scheduled clear so a newer value is not
+        # cleared by an old timer.
+        self._cancel_scheduled_clear()
         try:
-            root.clipboard_clear()
-            root.clipboard_append(text)
+            self._root.clipboard_clear()
+            self._root.clipboard_append(text)
             return True
         except (tk.TclError, Exception):
             return False
-        finally:
-            try:
-                root.destroy()
-            except (tk.TclError, Exception):  # noqa: S110 - cleanup must not fail
-                pass
 
     def clear(self) -> bool:
         """Clear the system clipboard.
@@ -63,40 +75,75 @@ class ClipboardService:
         Returns:
             True if successful, False otherwise.
         """
-        root = self._temp_root()
-        if root is None:
+        if not self._is_available():
             return False
         try:
-            root.clipboard_clear()
+            self._root.clipboard_clear()
+            self._pending_after_id = None
             return True
         except (tk.TclError, Exception):
             return False
-        finally:
-            try:
-                root.destroy()
-            except (tk.TclError, Exception):  # noqa: S110 - cleanup must not fail
-                pass
 
     def copy_with_auto_clear(
         self, text: str, delay_seconds: float = 30.0
     ) -> bool:
-        """Copy text to clipboard.
+        """Copy text to clipboard and schedule delayed clearing.
 
-        Clearing after a delay is best-effort and is handled by the UI
-        layer using the main thread's event loop (root.after) to avoid
-        cross-thread Tkinter access violations on Windows.
+        The clear is scheduled via Tkinter's ``root.after()`` on the
+        main thread's event loop. If a previous clear was pending, it
+        is cancelled first so that only the most recent clipboard value
+        is cleared.
+
+        Clearing is best-effort: OS clipboard managers and other
+        applications may retain copied content even after SecurePass
+        clears the clipboard.
 
         Args:
             text: The text to copy.
-            delay_seconds: Seconds before clearing (UI-layer hint).
+            delay_seconds: Seconds before attempting to clear.
 
         Returns:
             True if the copy was initiated successfully.
         """
-        return self.copy(text)
+        if not self.copy(text):
+            return False
+
+        delay_ms = max(0, int(delay_seconds * 1000))
+
+        def _clear_after_delay() -> None:
+            self.clear()
+            self._pending_after_id = None
+
+        try:
+            self._pending_after_id = self._root.after(delay_ms, _clear_after_delay)
+            return True
+        except (tk.TclError, Exception):
+            self._pending_after_id = None
+            return False
 
     def cancel_all_timers(self) -> None:
-        """Cancel all pending clipboard clear timers (no-op)."""
+        """Cancel any pending clipboard clear timer."""
+        self._cancel_scheduled_clear()
+
+    def _cancel_scheduled_clear(self) -> None:
+        """Cancel the pending after callback, if any."""
+        if self._pending_after_id is not None and self._is_available():
+            try:
+                self._root.after_cancel(self._pending_after_id)
+            except (tk.TclError, Exception):  # noqa: S110 - cleanup must not fail
+                pass
+            self._pending_after_id = None
 
     def destroy(self) -> None:
-        """Clean up resources."""
+        """Clean up resources.
+
+        Cancels any pending clear timer and destroys the Tkinter root.
+        Safe to call multiple times.
+        """
+        self._cancel_scheduled_clear()
+        if self._root is not None:
+            try:
+                self._root.destroy()
+            except (tk.TclError, Exception):  # noqa: S110 - cleanup must not fail
+                pass
+            self._root = None

@@ -186,8 +186,10 @@ class AnalyzerView(ttk.Frame):
         setattr(self, f"metric_{column}", var)
 
     def _toggle_show(self) -> None:
-        """Toggle password visibility."""
-        self.password_entry.configure(show="" if self.show_var.get() else "")
+        """Toggle password visibility between masked and readable."""
+        self.password_entry.configure(
+            show="" if self.show_var.get() else "*"
+        )
 
     def _analyze(self) -> None:
         """Analyze the entered password."""

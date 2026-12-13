@@ -421,9 +421,13 @@ class PassphraseGenerator:
         entropy_result = calculate_passphrase_entropy(
             word_count=word_count,
             wordlist_size=self._wordlist_size,
+            # Separator is user-selected, not random: multiplier = 1.
             separator_options=1,
-            capitalization_options=2 if capitalize else 1,
-            number_options=10 if add_numbers else 1,
+            # Capitalization is deterministic (.capitalize()), not random:
+            # multiplier = 1. Do not count it as entropy.
+            capitalization_options=1,
+            # Each word gets an independently selected random digit.
+            number_options=10 ** word_count if add_numbers else 1,
         )
 
         return GeneratedPassphrase(
