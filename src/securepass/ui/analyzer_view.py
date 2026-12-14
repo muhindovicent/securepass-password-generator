@@ -203,7 +203,10 @@ class AnalyzerView(ttk.Frame):
 
             # Update metrics
             self.metric_0.set(f"{result.length} chars")
-            self.metric_1.set(f"{result.entropy_bits:.1f} bits")
+            self.metric_1.set(
+                f"{result.entropy_bits:.1f} bits "
+                f"(search-space upper bound)"
+            )
             self.metric_2.set(f"{result.category_count} of 4")
 
             # Strength

@@ -1,4 +1,15 @@
-"""Tests for the clipboard service."""
+"""Tests for the clipboard service.
+
+These tests verify clipboard service behavior using behavior-accurate
+mocks rather than real Tkinter roots, ensuring cross-platform
+reliability (Linux headless CI and Windows both pass).
+
+Ownership semantics:
+- ``ClipboardService(root=mock)``: injected root, ``_owns_root=False``.
+  Destroying the service does NOT destroy the root.
+- ``ClipboardService()``: standalone service, ``_owns_root=True``.
+  Destroying the service destroys the internally created root.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +21,8 @@ from securepass.services.clipboard import ClipboardService
 
 
 class TestClipboardService:
+    """Unit tests using MagicMock roots."""
+
     def test_copy_and_clear(self):
         svc = ClipboardService()
         mock_root = MagicMock()
@@ -58,15 +71,33 @@ class TestClipboardService:
         svc = ClipboardService()
         svc.destroy()  # should not raise
 
-    def test_destroy_with_pending_timer(self):
-        svc = ClipboardService()
+    def test_destroy_with_pending_timer_injected_root_not_destroyed(self):
+        """Inject a mock root via constructor; destroy cancels timer but
+        does not destroy the injected root."""
         mock_root = MagicMock()
-        svc._root = mock_root
-        svc.copy_with_auto_clear("temp", delay_seconds=0.1)
+        svc = ClipboardService(root=mock_root)
+        assert svc._owns_root is False
+        assert svc.copy_with_auto_clear("temp", delay_seconds=0.1) is True
         assert svc._pending_after_id is not None
         svc.destroy()
         mock_root.after_cancel.assert_called()
-        mock_root.destroy.assert_called()
+        mock_root.destroy.assert_not_called()
+
+    def test_destroy_with_pending_timer_standalone_owns_root(self):
+        """Standalone service creates and owns its root; destroy cancels
+        timer AND destroys the root."""
+        svc = ClipboardService()
+        assert svc._owns_root is True
+        assert svc._root is not None
+        # Mock clipboard operations on the real root to avoid Windows
+        # clipboard access violations in headless CI.
+        svc._root.clipboard_clear = MagicMock()
+        svc._root.clipboard_append = MagicMock()
+        assert svc.copy_with_auto_clear("temp", delay_seconds=0.1) is True
+        assert svc._pending_after_id is not None
+        svc.destroy()
+        assert svc._pending_after_id is None
+        assert svc._root is None
 
     def test_unavailable_when_no_root(self):
         svc = ClipboardService()
@@ -102,7 +133,8 @@ class TestClipboardServiceIntegration:
 
     These tests verify the clipboard service's scheduling, cancellation,
     and clipboard-content-checking logic without creating a real Tk root,
-    which causes Windows clipboard access violations.
+    which causes Windows clipboard access violations and Linux headless
+    CI failures.
     """
 
     class _TkLikeMock:
@@ -199,15 +231,32 @@ class TestClipboardServiceIntegration:
         assert svc._pending_after_id is None
         root.after = original_after
 
-    def test_shutdown_cancels_pending_timer(self):
-        svc = ClipboardService()
+    def test_shutdown_cancels_pending_timer_injected_root(self):
+        """Inject a root via constructor; destroy cancels the timer but
+        does not destroy the injected root (application owns it)."""
         root = self._TkLikeMock()
-        svc._root = root
+        svc = ClipboardService(root=root)
+        assert svc._owns_root is False
         assert svc.copy_with_auto_clear("temp", delay_seconds=60.0) is True
         assert svc._pending_after_id is not None
         svc.destroy()
         assert svc._pending_after_id is None
-        assert root.destroyed
+        assert not root.destroyed
+
+    def test_shutdown_destroys_standalone_root(self):
+        """Standalone service owns its root; destroy cancels timer and
+        destroys the root."""
+        svc = ClipboardService()
+        assert svc._owns_root is True
+        # Mock clipboard operations on the real root to avoid Windows
+        # clipboard access violations in headless CI.
+        svc._root.clipboard_clear = MagicMock()
+        svc._root.clipboard_append = MagicMock()
+        assert svc.copy_with_auto_clear("temp", delay_seconds=60.0) is True
+        assert svc._pending_after_id is not None
+        svc.destroy()
+        assert svc._pending_after_id is None
+        assert svc._root is None
 
     def test_injected_root_not_destroyed_by_service(self):
         svc = ClipboardService()

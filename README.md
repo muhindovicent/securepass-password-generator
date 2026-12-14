@@ -22,7 +22,7 @@ with security as the primary requirement.
 - **Guaranteed category representation** - every selected category appears
 - **Secure shuffling** - no predictable character placement
 - **Passphrase generation** from a local wordlist (2,048 words)
-- **Password strength analysis** with entropy estimates and weakness detection
+- **Password strength analysis** with theoretical search-space upper-bound entropy and weakness detection
 - **Password policy configuration** and validation
 - **Clipboard copy** with delayed best-effort clearing (configurable delay)
 - **No password storage** - no vault, no history, no persistence

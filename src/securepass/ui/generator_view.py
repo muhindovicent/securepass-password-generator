@@ -154,8 +154,9 @@ class GeneratorView(ttk.Frame):
                 "accent",
             )
             self.display.set_entropy(
-                f"Estimated entropy: {result.entropy_bits:.1f} bits "
-                f"(theoretical search-space bound)"
+                f"Theoretical search-space upper bound: "
+                f"{result.entropy_bits:.1f} bits "
+                f"(not a guarantee of actual password strength)"
             )
 
             self.status.hide()

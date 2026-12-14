@@ -27,12 +27,33 @@ This is enforced by code review and linting rules.
 
 ## Entropy Calculations
 
-Entropy values are **theoretical search-space bounds**, not exact Shannon
-entropy and not measurements of actual guessing resistance. They do not
-account for pattern attacks, dictionary attacks, credential stuffing, or
-human password selection behavior.
+Entropy values are **theoretical search-space upper bounds**, not exact
+Shannon entropy and not measurements of actual guessing resistance. They
+do not account for pattern attacks, dictionary attacks, credential
+stuffing, or human password selection behavior.
 
-### Why These Are Bounds, Not Exact Entropy
+### Generated Passwords vs User-Created Passwords
+
+Entropy is presented differently depending on the source of the password:
+
+- **Generated passwords** (Password Generator screen): The entropy value
+  is a search-space upper bound computed via inclusion-exclusion over the
+  valid strings satisfying the selected character-category policy. It
+  counts valid output strings but does **not** establish that the
+  generation algorithm produces every valid string uniformly, because the
+  algorithm forces category inclusion then fills remaining positions and
+  shuffles — producing a non-uniform distribution. This value is an upper
+  bound on Shannon entropy, not exact entropy, and not proof of actual
+  strength.
+
+- **Analyzed passwords** (Password Analyzer screen): The entropy value is
+  an unconstrained upper bound (``length * log2(pool_size)``) based on
+  the character classes present in the user-entered string. This is a
+  heuristic analysis of character diversity only. It cannot establish
+  whether a user-created password was generated randomly or chosen
+  predictably. Character variety alone does not make a password strong.
+
+### Why These Are Upper Bounds, Not Exact Entropy
 
 The generator does not produce a uniform distribution over all valid
 password strings:
@@ -43,15 +64,15 @@ password strings:
 
 Because the probability of each valid string depends on how many ways it
 could be decomposed into "required characters" plus "filler characters,"
-the output distribution is non-uniform. Therefore `log2(valid_string_count)`
+the output distribution is non-uniform. Therefore ``log2(valid_string_count)``
 is **not** the true Shannon entropy of the output distribution.
 
-Both calculations below are theoretical search-space bounds, not exact
-entropy.
+Both calculations below are theoretical search-space upper bounds, not
+exact entropy, and not proof of actual security.
 
 ### Password Entropy Formulas
 
-**1. Theoretical upper bound (unconstrained):**
+**1. Theoretical upper bound (unconstrained — analyzer):**
 ```
 entropy_bits = length * log2(character_pool_size)
 search_space_size = character_pool_size ^ length
@@ -72,7 +93,7 @@ entropy_bits = log2(count)
 ```
 
 This counts valid output strings but does not establish uniformity. It is a
-theoretical search-space bound, not exact Shannon entropy.
+theoretical search-space upper bound, not exact Shannon entropy.
 
 ### Passphrase Entropy Formula
 
