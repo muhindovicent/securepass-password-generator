@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tkinter as tk
+from typing import Optional
 from unittest.mock import MagicMock, patch
 
 from securepass.services.clipboard import ClipboardService
@@ -93,3 +95,159 @@ class TestClipboardService:
         svc.cancel_all_timers()
         mock_root.after_cancel.assert_called()
         assert svc._pending_after_id is None
+
+
+class TestClipboardServiceIntegration:
+    """Integration-style tests using behavior-accurate mocks.
+
+    These tests verify the clipboard service's scheduling, cancellation,
+    and clipboard-content-checking logic without creating a real Tk root,
+    which causes Windows clipboard access violations.
+    """
+
+    class _TkLikeMock:
+        """A mock that mimics Tk root clipboard and after behavior."""
+
+        def __init__(self) -> None:
+            self._clipboard: Optional[str] = None
+            self._after_callbacks: dict[str, tuple] = {}
+            self._after_counter = 0
+            self.destroyed = False
+
+        def clipboard_clear(self) -> None:
+            self._clipboard = None
+
+        def clipboard_append(self, text: str) -> None:
+            self._clipboard = text
+
+        def clipboard_get(self) -> str:
+            if self._clipboard is None:
+                raise tk.TclError("clipboard is empty")
+            return self._clipboard
+
+        def after(self, delay_ms: int, func) -> str:
+            self._after_counter += 1
+            aid = f"after-{self._after_counter}"
+            self._after_callbacks[aid] = (delay_ms, func)
+            return aid
+
+        def after_cancel(self, aid: str) -> None:
+            self._after_callbacks.pop(aid, None)
+
+        def destroy(self) -> None:
+            self.destroyed = True
+            self._after_callbacks.clear()
+
+    def test_copy_and_clear_integration(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        assert svc.copy("secret-value") is True
+        assert root._clipboard == "secret-value"
+        assert svc.clear() is True
+        assert root._clipboard is None
+
+    def test_auto_clear_schedules_and_fires(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        assert svc.copy_with_auto_clear("temp", delay_seconds=0.1) is True
+        assert svc._pending_after_id is not None
+        assert len(root._after_callbacks) == 1
+
+        # Fire the scheduled callback manually
+        aid, (delay, func) = next(iter(root._after_callbacks.items()))
+        func()
+        assert svc._pending_after_id is None
+        assert root._clipboard is None  # cleared
+
+    def test_auto_clear_does_not_clear_another_apps_content(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        # Copy our value
+        assert svc.copy_with_auto_clear("my-secret", delay_seconds=10.0) is True
+
+        # Simulate another application replacing the clipboard
+        root.clipboard_clear()
+        root.clipboard_append("other-app-content")
+
+        # Fire the scheduled callback
+        aid, (delay, func) = next(iter(root._after_callbacks.items()))
+        func()
+
+        # The clipboard should still contain the other app's content
+        assert root.clipboard_get() == "other-app-content"
+
+    def test_scheduling_failure_after_successful_copy(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        # Make after() raise an exception
+        original_after = root.after
+
+        def failing_after(*args, **kwargs):
+            root._after_callbacks.clear()
+            raise Exception("after failed")
+
+        root.after = failing_after
+        # copy() should still succeed even if scheduling fails
+        assert svc.copy_with_auto_clear("text", delay_seconds=30.0) is True
+        # The copy itself succeeded (clipboard has our text)
+        assert root._clipboard == "text"
+        # But scheduling failed, so no pending timer
+        assert svc._pending_after_id is None
+        root.after = original_after
+
+    def test_shutdown_cancels_pending_timer(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        assert svc.copy_with_auto_clear("temp", delay_seconds=60.0) is True
+        assert svc._pending_after_id is not None
+        svc.destroy()
+        assert svc._pending_after_id is None
+        assert root.destroyed
+
+    def test_injected_root_not_destroyed_by_service(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        svc._owns_root = False
+        svc.destroy()
+        assert not root.destroyed
+
+    def test_clear_with_expected_text_matches(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        root.clipboard_clear()
+        root.clipboard_append("expected-value")
+        assert svc.clear(expected_text="expected-value") is True
+        try:
+            root.clipboard_get()
+        except tk.TclError:
+            pass  # Expected: clipboard is empty
+        else:
+            raise AssertionError("Clipboard should be empty after clear")
+
+    def test_clear_with_expected_text_mismatch(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        root.clipboard_clear()
+        root.clipboard_append("different-value")
+        assert svc.clear(expected_text="expected-value") is True
+        # Clipboard should still contain the different value
+        assert root.clipboard_get() == "different-value"
+
+    def test_repeated_copy_cancels_pending_clear_integration(self):
+        svc = ClipboardService()
+        root = self._TkLikeMock()
+        svc._root = root
+        svc.copy_with_auto_clear("first", delay_seconds=30.0)
+        first_id = svc._pending_after_id
+        svc.copy("second")
+        assert first_id not in root._after_callbacks
+        assert svc._pending_after_id is None
+        assert root._clipboard == "second"

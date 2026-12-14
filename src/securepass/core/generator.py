@@ -15,7 +15,7 @@ from securepass.core.entropy import (
     LOWERCASE,
     SYMBOLS,
     UPPERCASE,
-    calculate_password_entropy_constrained,
+    calculate_password_entropy_bound,
     category_pool_sizes_for_policy,
     pool_chars_for_policy,
     pool_size_for_policy,
@@ -190,8 +190,10 @@ class PasswordGenerator:
 
         password = "".join(password_chars)
 
-        # Calculate entropy using exact constrained calculation that
-        # accounts for forced character-category inclusion.
+        # Calculate entropy using a theoretical search-space bound that
+        # accounts for forced character-category inclusion. This is not
+        # exact Shannon entropy: the generation algorithm does not produce
+        # a uniform distribution over all valid strings.
         pool_size = pool_size_for_policy(
             require_uppercase=self._policy.require_uppercase,
             require_lowercase=self._policy.require_lowercase,
@@ -212,7 +214,7 @@ class PasswordGenerator:
 
         from datetime import datetime, timezone
 
-        entropy_result = calculate_password_entropy_constrained(
+        entropy_result = calculate_password_entropy_bound(
             length=length,
             total_pool_size=pool_size,
             category_pool_sizes=category_sizes,

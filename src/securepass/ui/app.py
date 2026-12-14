@@ -40,8 +40,9 @@ class SecurePassApp:
         # Theme
         self.theme = ThemeManager(root)
 
-        # Services
-        self.clipboard = ClipboardService()
+        # Services - inject the application root so there is a single
+        # Tkinter root shared by the UI and clipboard operations.
+        self.clipboard = ClipboardService(root=root)
         self.settings_service = SettingsService()
 
         # Core engines

@@ -9,7 +9,7 @@ import pytest
 from securepass.core.entropy import (
     calculate_passphrase_entropy,
     calculate_password_entropy,
-    calculate_password_entropy_constrained,
+    calculate_password_entropy_bound,
     category_pool_sizes_for_policy,
     pool_chars_for_policy,
     pool_size_for_policy,
@@ -95,63 +95,65 @@ class TestPoolFunctions:
         assert size < size_full
 
 
-class TestCalculatePasswordEntropyConstrained:
+class TestCalculatePasswordEntropyBound:
     def test_no_categories_reduces_to_unconstrained(self):
-        result = calculate_password_entropy_constrained(
+        result = calculate_password_entropy_bound(
             length=4, total_pool_size=26, category_pool_sizes=[]
         )
         assert result.search_space_size == 26 ** 4
         assert result.bits == 4 * math.log2(26)
-        assert result.constrained is True
+        assert result.bound_type == "category_constraint_bound"
 
     def test_single_category_constraint(self):
         # length=2, pool=10, one category of size 5
         # count = 10^2 - (10-5)^2 = 100 - 25 = 75
-        result = calculate_password_entropy_constrained(
+        result = calculate_password_entropy_bound(
             length=2, total_pool_size=10, category_pool_sizes=[5]
         )
         assert result.search_space_size == 75
         assert abs(result.bits - math.log2(75)) < 1e-10
-        assert result.constrained is True
+        assert result.bound_type == "category_constraint_bound"
 
     def test_two_category_constraint(self):
         # length=2, pool=10, categories of size 3 and 4
         # count = 10^2 - (10-3)^2 - (10-4)^2 + (10-3-4)^2
         # = 100 - 49 - 36 + 9 = 24
-        result = calculate_password_entropy_constrained(
+        result = calculate_password_entropy_bound(
             length=2, total_pool_size=10, category_pool_sizes=[3, 4]
         )
         assert result.search_space_size == 24
         assert abs(result.bits - math.log2(24)) < 1e-10
 
-    def test_constrained_less_than_unconstrained(self):
-        constrained = calculate_password_entropy_constrained(
+    def test_bound_less_than_unconstrained(self):
+        bound_result = calculate_password_entropy_bound(
             length=8, total_pool_size=94,
             category_pool_sizes=[26, 26, 10, 32],
         )
         unconstrained = calculate_password_entropy(
             length=8, character_pool_size=94,
         )
-        assert constrained.bits < unconstrained.bits
-        assert constrained.search_space_size < unconstrained.search_space_size
+        assert bound_result.bits < unconstrained.bits
+        assert bound_result.search_space_size < unconstrained.search_space_size
 
     def test_invalid_length(self):
         with pytest.raises(ValueError):
-            calculate_password_entropy_constrained(
+            calculate_password_entropy_bound(
                 length=0, total_pool_size=26, category_pool_sizes=[10]
             )
 
     def test_invalid_pool(self):
         with pytest.raises(ValueError):
-            calculate_password_entropy_constrained(
+            calculate_password_entropy_bound(
                 length=8, total_pool_size=0, category_pool_sizes=[10]
             )
 
     def test_assumptions_documented(self):
-        result = calculate_password_entropy_constrained(
+        result = calculate_password_entropy_bound(
             length=8, total_pool_size=94, category_pool_sizes=[26, 26, 10, 32]
         )
         assert "inclusion-exclusion" in result.assumptions.lower()
+        assert "search-space bound" in result.assumptions.lower()
+        assert "not exact shannon entropy" in result.assumptions.lower()
 
 
 class TestCategoryPoolSizes:
@@ -189,4 +191,142 @@ class TestCategoryPoolSizes:
         )
         assert all(e <= f for e, f in zip(sizes_excl, sizes_full, strict=False))
         assert any(e < f for e, f in zip(sizes_excl, sizes_full, strict=False))
+
+
+class TestEntropyBoundInterpretation:
+    """Tests verifying entropy results are labeled as theoretical bounds."""
+
+    def test_unconstrained_bound_type(self):
+        result = calculate_password_entropy(length=8, character_pool_size=26)
+        assert result.bound_type == "unconstrained"
+
+    def test_constrained_bound_type(self):
+        result = calculate_password_entropy_bound(
+            length=8, total_pool_size=94,
+            category_pool_sizes=[26, 26, 10, 32],
+        )
+        assert result.bound_type == "category_constraint_bound"
+
+    def test_bound_is_not_exact_shannon_entropy(self):
+        result = calculate_password_entropy_bound(
+            length=8, total_pool_size=94,
+            category_pool_sizes=[26, 26, 10, 32],
+        )
+        assert "not exact Shannon entropy" in result.assumptions
+        assert "search-space bound" in result.assumptions
+
+    def test_unconstrained_assumptions_document_bound(self):
+        result = calculate_password_entropy(length=8, character_pool_size=26)
+        assert "uniform random" in result.assumptions.lower()
+
+
+class TestGeneratorEntropyAcrossCategories:
+    """Tests that generator entropy_bits match the bound calculation
+    across different category combinations."""
+
+    def test_all_categories_default_policy(self):
+        from securepass.core.generator import PasswordGenerator
+        from securepass.core.policies import PasswordPolicy
+
+        gen = PasswordGenerator(policy=PasswordPolicy.default())
+        result = gen.generate(length=16)
+
+        from securepass.core.entropy import (
+            calculate_password_entropy_bound,
+            category_pool_sizes_for_policy,
+            pool_size_for_policy,
+        )
+        pool_size = pool_size_for_policy(
+            require_uppercase=True, require_lowercase=True,
+            require_digits=True, require_symbols=True,
+            exclude_ambiguous=True,
+        )
+        category_sizes = category_pool_sizes_for_policy(
+            require_uppercase=True, require_lowercase=True,
+            require_digits=True, require_symbols=True,
+            exclude_ambiguous=True,
+        )
+        expected = calculate_password_entropy_bound(
+            length=16, total_pool_size=pool_size,
+            category_pool_sizes=category_sizes,
+        )
+        assert result.entropy_bits == expected.bits
+        assert result.entropy_bits > 0
+
+    def test_digits_only_policy(self):
+        from securepass.core.generator import PasswordGenerator
+        from securepass.core.policies import PasswordPolicy
+
+        gen = PasswordGenerator(
+            policy=PasswordPolicy(
+                min_length=8, max_length=16,
+                require_uppercase=False, require_lowercase=False,
+                require_digits=True, require_symbols=False,
+                min_categories=1, exclude_ambiguous=False,
+            )
+        )
+        result = gen.generate(length=8)
+
+        from securepass.core.entropy import (
+            calculate_password_entropy_bound,
+            category_pool_sizes_for_policy,
+            pool_size_for_policy,
+        )
+        pool_size = pool_size_for_policy(
+            require_uppercase=False, require_lowercase=False,
+            require_digits=True, require_symbols=False,
+            exclude_ambiguous=False,
+        )
+        category_sizes = category_pool_sizes_for_policy(
+            require_uppercase=False, require_lowercase=False,
+            require_digits=True, require_symbols=False,
+            exclude_ambiguous=False,
+        )
+        expected = calculate_password_entropy_bound(
+            length=8, total_pool_size=pool_size,
+            category_pool_sizes=category_sizes,
+        )
+        assert result.entropy_bits == expected.bits
+
+    def test_no_symbols_policy(self):
+        from securepass.core.generator import PasswordGenerator
+        from securepass.core.policies import PasswordPolicy
+
+        gen = PasswordGenerator(
+            policy=PasswordPolicy(
+                min_length=12, max_length=24,
+                require_uppercase=True, require_lowercase=True,
+                require_digits=True, require_symbols=False,
+                min_categories=3, exclude_ambiguous=True,
+            )
+        )
+        result = gen.generate(length=12)
+
+        from securepass.core.entropy import (
+            calculate_password_entropy_bound,
+            category_pool_sizes_for_policy,
+            pool_size_for_policy,
+        )
+        pool_size = pool_size_for_policy(
+            require_uppercase=True, require_lowercase=True,
+            require_digits=True, require_symbols=False,
+            exclude_ambiguous=True,
+        )
+        category_sizes = category_pool_sizes_for_policy(
+            require_uppercase=True, require_lowercase=True,
+            require_digits=True, require_symbols=False,
+            exclude_ambiguous=True,
+        )
+        expected = calculate_password_entropy_bound(
+            length=12, total_pool_size=pool_size,
+            category_pool_sizes=category_sizes,
+        )
+        assert result.entropy_bits == expected.bits
+
+    def test_higher_length_higher_entropy(self):
+        from securepass.core.generator import PasswordGenerator
+        gen = PasswordGenerator()
+        short = gen.generate(length=12)
+        long = gen.generate(length=24)
+        assert long.entropy_bits > short.entropy_bits
 

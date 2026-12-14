@@ -18,15 +18,24 @@ from typing import Iterable
 class EntropyResult:
     """Result of an entropy calculation.
 
+    All values are *theoretical search-space bounds*, not exact Shannon
+    entropy. The generation algorithm does not produce a uniform
+    distribution over all valid strings (it forces at least one
+    character from each required category, then fills remaining
+    positions and shuffles), so ``log2(valid_string_count)`` is not
+    the true Shannon entropy of the output distribution.
+
     Attributes:
         bits: Estimated entropy in bits (log2 of search space size).
-        search_space_size: Total number of possible passwords.
+        search_space_size: Total number of possible passwords in the
+            theoretical search space.
         character_pool_size: Size of the character pool used.
         length: Password length.
         assumptions: Human-readable description of assumptions.
-        constrained: Whether the calculation accounts for forced
-            character-category inclusion (True) or assumes uniform
-            independent selection (False).
+        bound_type: Type of theoretical bound. One of "unconstrained"
+            (assumes uniform independent selection) or
+            "category_constraint_bound" (counts strings satisfying
+            forced category inclusion via inclusion-exclusion).
     """
 
     bits: float
@@ -34,7 +43,7 @@ class EntropyResult:
     character_pool_size: int
     length: int
     assumptions: str
-    constrained: bool = False
+    bound_type: str = "unconstrained"
 
     @property
     def classification(self) -> str:
@@ -97,29 +106,36 @@ def calculate_password_entropy(
         character_pool_size=character_pool_size,
         length=length,
         assumptions=assumptions,
-        constrained=False,
+        bound_type="unconstrained",
     )
 
 
-def calculate_password_entropy_constrained(
+def calculate_password_entropy_bound(
     length: int,
     total_pool_size: int,
     category_pool_sizes: Iterable[int],
     assumptions: str | None = None,
 ) -> EntropyResult:
-    """Calculate exact entropy for constrained password generation.
+    """Calculate a theoretical search-space bound for constrained generation.
 
     The generator guarantees at least one character from each required
     character category before filling remaining positions and shuffling.
     This constraint reduces the search space compared to unconstrained
     uniform selection.
 
-    Uses the inclusion-exclusion principle to compute the exact number of
+    Uses the inclusion-exclusion principle to compute the number of
     strings of length *length* over an alphabet of size *total_pool_size*
     that contain at least one character from each category:
 
         count = sum_{S subseteq Categories} (-1)^|S| *
                 (total_pool_size - sum_{c in S} |pool_c|)^length
+
+    This is a *theoretical search-space bound*, not exact Shannon
+    entropy. It counts valid output strings but does not establish that
+    the generation algorithm produces every valid string uniformly. The
+    actual generation algorithm selects required characters per category,
+    fills remaining positions uniformly from the pool, then shuffles —
+    producing a non-uniform distribution over valid strings.
 
     Args:
         length: Password length in characters.
@@ -129,8 +145,8 @@ def calculate_password_entropy_constrained(
         assumptions: Optional description of assumptions.
 
     Returns:
-        EntropyResult with exact bits, search space size, and
-        constrained=True.
+        EntropyResult with bound bits, search space size, and
+        bound_type="category_constraint_bound".
 
     Raises:
         ValueError: If length < 1 or total_pool_size < 1.
@@ -168,12 +184,14 @@ def calculate_password_entropy_constrained(
     if assumptions is None:
         cats_desc = ", ".join(str(s) for s in sizes)
         assumptions = (
-            f"Exact count of length-{length} strings over a pool of "
+            f"Theoretical count of length-{length} strings over a pool of "
             f"{total_pool_size} characters that contain at least one "
             f"character from each required category (pool sizes: "
-            f"{cats_desc}). Computed via inclusion-exclusion. Accounts "
-            "for forced category inclusion but not for pattern, "
-            "dictionary, or human-selection attacks."
+            f"{cats_desc}). Computed via inclusion-exclusion. This is a "
+            "search-space bound, not exact Shannon entropy: it accounts "
+            "for forced category inclusion but not for the non-uniform "
+            "distribution produced by the generation algorithm, nor for "
+            "pattern, dictionary, or human-selection attacks."
         )
 
     return EntropyResult(
@@ -182,7 +200,7 @@ def calculate_password_entropy_constrained(
         character_pool_size=total_pool_size,
         length=length,
         assumptions=assumptions,
-        constrained=True,
+        bound_type="category_constraint_bound",
     )
 
 

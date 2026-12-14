@@ -27,13 +27,29 @@ This is enforced by code review and linting rules.
 
 ## Entropy Calculations
 
-Entropy values are **theoretical search-space estimates**, not measurements of
-actual guessing resistance. They do not account for pattern attacks,
-dictionary attacks, credential stuffing, or human password selection behavior.
+Entropy values are **theoretical search-space bounds**, not exact Shannon
+entropy and not measurements of actual guessing resistance. They do not
+account for pattern attacks, dictionary attacks, credential stuffing, or
+human password selection behavior.
 
-### Password Entropy Formula
+### Why These Are Bounds, Not Exact Entropy
 
-Two calculations are used:
+The generator does not produce a uniform distribution over all valid
+password strings:
+
+1. It forces at least one character from each required category.
+2. It fills remaining positions uniformly from the full pool.
+3. It shuffles the result.
+
+Because the probability of each valid string depends on how many ways it
+could be decomposed into "required characters" plus "filler characters,"
+the output distribution is non-uniform. Therefore `log2(valid_string_count)`
+is **not** the true Shannon entropy of the output distribution.
+
+Both calculations below are theoretical search-space bounds, not exact
+entropy.
+
+### Password Entropy Formulas
 
 **1. Theoretical upper bound (unconstrained):**
 ```
@@ -44,10 +60,10 @@ Assumes uniform random selection from the pool with independent selection at
 each position. This is an upper bound because it does not account for the
 generator's forced character-category inclusion.
 
-**2. Constrained calculation (used for generated passwords):**
+**2. Category-constraint bound (used for generated passwords):**
 The generator guarantees at least one character from each required category
-before filling remaining positions and shuffling. The exact search space is
-computed via the inclusion-exclusion principle:
+before filling remaining positions and shuffling. The number of valid strings
+is computed via the inclusion-exclusion principle:
 
 ```
 count = sum_{S subseteq Categories} (-1)^|S| *
@@ -55,9 +71,8 @@ count = sum_{S subseteq Categories} (-1)^|S| *
 entropy_bits = log2(count)
 ```
 
-This accounts for forced category inclusion but still assumes uniform random
-selection within the constrained space. The result is labeled as an estimate,
-not a guarantee of actual security.
+This counts valid output strings but does not establish uniformity. It is a
+theoretical search-space bound, not exact Shannon entropy.
 
 ### Passphrase Entropy Formula
 
