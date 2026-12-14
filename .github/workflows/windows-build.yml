@@ -1,5 +1,8 @@
 name: Windows Build
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, feature/securepass-complete-system]
@@ -64,6 +67,8 @@ jobs:
     needs: build
     runs-on: windows-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -93,13 +98,29 @@ jobs:
           Get-FileHash -Path "dist/SecurePass-Windows-x64.zip" -Algorithm SHA256 | Select-Object -ExpandProperty Hash | Out-File -FilePath "dist/SecurePass-Windows-x64.zip.sha256"
 
       - name: Create GitHub Release (prerelease)
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/SecurePass-Windows-x64.zip
-            dist/SecurePass-Windows-x64.zip.sha256
-          generate_release_notes: true
-          draft: false
-          prerelease: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases" `
+            -Method POST `
+            -Headers @{ "Authorization" = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "Accept" = "application/vnd.github.v3+json" } `
+            -Body (ConvertTo-Json @{
+              tag_name = "${{ github.ref_name }}"
+              name = "SecurePass Beta 1"
+              body = "SecurePass Beta 1 - Cryptographically secure desktop password generator"
+              prerelease = $true
+            }) `
+            -ContentType "application/json"
+          $releaseId = $release.id
+          
+          # Upload ZIP file
+          Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/${releaseId}/assets?name=SecurePass-Windows-x64.zip" `
+            -Method POST `
+            -Headers @{ "Authorization" = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "Accept" = "application/vnd.github.v3+json"; "Content-Type" = "application/zip" } `
+            -InFile "dist/SecurePass-Windows-x64.zip" `
+            -ContentType "application/zip"
+          
+          # Upload SHA-256 checksum file
+          Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/${releaseId}/assets?name=SecurePass-Windows-x64.zip.sha256" `
+            -Method POST `
+            -Headers @{ "Authorization" = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "Accept" = "application/vnd.github.v3+json"; "Content-Type" = "text/plain" } `
+            -InFile "dist/SecurePass-Windows-x64.zip.sha256" `
+            -ContentType "text/plain"

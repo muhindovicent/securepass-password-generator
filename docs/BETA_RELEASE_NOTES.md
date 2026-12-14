@@ -77,9 +77,9 @@ Delete the extracted folder. Optional: delete `C:\Users\<YourName>\.securepass\s
 
 ## Supported Windows Version
 
-SecurePass Desktop Beta 1 has been built and tested on:
-- **Windows 10 (64-bit)**
-- **Windows 11 (64-bit)**
+SecurePass Desktop Beta 1 is built for **Windows 10 and Windows 11 (64-bit)**.
+
+The application was built on the GitHub Actions `windows-latest` runner (Windows Server 2022) and PyInstaller produces executables compatible with Windows 10 and Windows 11 64-bit systems.
 
 No administrator privileges are required.
 
