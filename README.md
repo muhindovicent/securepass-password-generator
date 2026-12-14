@@ -179,6 +179,16 @@ and are never written to disk, logs, or network connections.
 - Additional export formats
 - Command-line interface mode
 
+## Feedback
+
+Help make SecurePass better! Report bugs, suggest features, or share your experience:
+
+- [Bug Report](https://github.com/muhindovicent/securepass-password-generator/issues/new?template=bug_report.md)
+- [Feature Request](https://github.com/muhindovicent/securepass-password-generator/issues/new?template=feature_request.md)
+- [General Feedback](https://github.com/muhindovicent/securepass-password-generator/issues/new?template=general_feedback.md)
+
+**Do not include passwords, generated secrets, or screenshots containing secrets in issues.**
+
 ## License
 
 MIT License
