@@ -11,6 +11,6 @@ Security notice:
     guarantees of actual guessing resistance.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.0-beta.1"
 __author__ = "Vincent Muhindovic"
 __description__ = "Secure Password Generator & Security Analyzer"

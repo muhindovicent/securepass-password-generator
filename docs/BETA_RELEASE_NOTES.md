@@ -59,7 +59,9 @@
 
 ### Download
 
-Download `SecurePass-Windows.zip` from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
+Download `SecurePass-Windows-x64.zip` from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
+
+Verify the SHA-256 checksum against `SecurePass-Windows-x64.zip.sha256` before extracting.
 
 ### Install
 

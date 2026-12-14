@@ -4,41 +4,50 @@
 
 SecurePass Desktop Beta 1 supports **Windows 10 and Windows 11** (64-bit).
 
-## Download Options
+## Download
 
-### Option 1: ZIP Bundle (Recommended)
+Download `SecurePass-Windows-x64.zip` from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
 
-Download the ZIP file containing the onedir bundle:
+## Verify the Download (Recommended)
 
-1. Download `SecurePass-Windows.zip` from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
-2. Extract the ZIP to a folder of your choice (e.g., `C:\Program Files\SecurePass` or `C:\Users\<YourName>\SecurePass`).
-3. Double-click `SecurePass.exe` to launch the application.
+Before extracting, verify the SHA-256 checksum to ensure the file has not been tampered with:
 
-The ZIP contains:
-- `SecurePass.exe` — The main application executable
-- All required DLLs and Python runtime files
-- `securepass/data/wordlist.txt` — The bundled passphrase wordlist
+1. Download `SecurePass-Windows-x64.zip.sha256` from the same Releases page.
+2. Open PowerShell in the download folder.
+3. Run:
 
-### Option 2: Single EXE
+```powershell
+Get-FileHash -Path "SecurePass-Windows-x64.zip" -Algorithm SHA256
+```
 
-Alternatively, download `SecurePass.exe` directly. This is a standalone executable that includes all dependencies. Double-click to launch.
+4. Compare the output with the contents of `SecurePass-Windows-x64.zip.sha256`. They must match exactly.
 
-**Note**: The single EXE extracts files to a temporary directory on each launch, which may result in slightly slower startup compared to the ZIP bundle.
+## Installation
 
-## Installation Steps
-
-1. **Download** the package from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
-2. **Extract** (ZIP only): Right-click the ZIP and select "Extract All".
-3. **Launch**: Double-click `SecurePass.exe`.
+1. **Download** `SecurePass-Windows-x64.zip` from the [Releases page](https://github.com/muhindovicent/securepass-password-generator/releases).
+2. **Extract** the ZIP: Right-click the file and select "Extract All", or use your preferred archive tool.
+3. **Launch**: Double-click `SecurePass.exe` inside the extracted folder.
 4. **No Python required**: SecurePass includes its own Python runtime. You do not need to install Python separately.
+
+## Application Signature
+
+The SecurePass executable is **not code-signed**. Windows SmartScreen may show a warning when you first launch it:
+
+> "Windows protected your PC" or "Windows SmartScreen prevented an unrecognized app from starting."
+
+This is expected for unsigned executables from independent developers. To proceed:
+
+1. Click "More info" on the SmartScreen dialog.
+2. Click "Run anyway" if you trust the source.
+
+**Do not ignore antivirus warnings indiscriminately.** Only proceed if you downloaded SecurePass from the official GitHub repository and verified the SHA-256 checksum matches.
 
 ## Uninstallation
 
 SecurePass does not create system registry entries or install system services. To uninstall:
 
-- **ZIP bundle**: Delete the extracted folder.
-- **Single EXE**: Delete the executable file.
-- **Settings**: Optional — delete `C:\Users\<YourName>\.securepass\settings.json` to remove saved preferences.
+- Delete the extracted folder.
+- Optional: Delete `C:\Users\<YourName>\.securepass\settings.json` to remove saved preferences.
 
 ## First Launch
 

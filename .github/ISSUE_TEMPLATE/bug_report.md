@@ -33,8 +33,8 @@ If applicable, add screenshots to help explain the problem.
 ## Environment
 
 - **OS**: [e.g. Windows 10, Windows 11]
-- **Version**: [e.g. SecurePass Beta 1.0.0]
-- **How you installed**: [e.g. ZIP bundle, Single EXE]
+- **Version**: [e.g. SecurePass Beta 1.0.0-beta.1]
+- **How you installed**: [e.g. ZIP bundle]
 
 ## Additional Context
 

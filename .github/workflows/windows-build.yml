@@ -33,15 +33,31 @@ jobs:
         run: |
           python -m pytest tests --cov=src/securepass --cov-report=term-missing --cov-fail-under=80
 
-      - name: Build Windows executable
+      - name: Build Windows executable (onedir bundle)
         run: |
           python -m PyInstaller securepass.spec --clean --noconfirm
 
-      - name: Upload executable as artifact
+      - name: Create ZIP distribution package
+        run: |
+          Compress-Archive -Path "dist/SecurePass/*" -DestinationPath "dist/SecurePass-Windows-x64.zip" -Force
+
+      - name: Generate SHA-256 checksum
+        run: |
+          Get-FileHash -Path "dist/SecurePass-Windows-x64.zip" -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 400
+          Get-FileHash -Path "dist/SecurePass-Windows-x64.zip" -Algorithm SHA256 | Select-Object -ExpandProperty Hash | Out-File -FilePath "dist/SecurePass-Windows-x64.zip.sha256"
+
+      - name: Upload ZIP package as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SecurePass-windows-exe
-          path: dist/SecurePass.exe
+          name: SecurePass-Windows-x64
+          path: dist/SecurePass-Windows-x64.zip
+          retention-days: 30
+
+      - name: Upload SHA-256 checksum as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SecurePass-Windows-x64-sha256
+          path: dist/SecurePass-Windows-x64.zip.sha256
           retention-days: 30
 
   release:
@@ -64,16 +80,26 @@ jobs:
           pip install pyinstaller
           pip install -e .
 
-      - name: Build Windows executable
+      - name: Build Windows executable (onedir bundle)
         run: |
           python -m PyInstaller securepass.spec --clean --noconfirm
 
-      - name: Create GitHub Release
+      - name: Create ZIP distribution package
+        run: |
+          Compress-Archive -Path "dist/SecurePass/*" -DestinationPath "dist/SecurePass-Windows-x64.zip" -Force
+
+      - name: Generate SHA-256 checksum
+        run: |
+          Get-FileHash -Path "dist/SecurePass-Windows-x64.zip" -Algorithm SHA256 | Select-Object -ExpandProperty Hash | Out-File -FilePath "dist/SecurePass-Windows-x64.zip.sha256"
+
+      - name: Create GitHub Release (prerelease)
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/SecurePass.exe
+          files: |
+            dist/SecurePass-Windows-x64.zip
+            dist/SecurePass-Windows-x64.zip.sha256
           generate_release_notes: true
           draft: false
-          prerelease: false
+          prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
